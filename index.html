@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f7f4" />
+    <meta name="description" content="Build AI skills from L2 to L7, publish proof of your work, and grow into your next great role." />
+    <title>Fieldnotes — Build in public. Get hired on your way.</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#home" data-view="home" aria-label="Fieldnotes home">
+          <span class="brand-mark"><span></span><span></span><span></span></span>
+          <span>fieldnotes<span class="brand-period">.</span></span>
+        </a>
+        <div class="sidebar-label">BUILD YOUR CAREER</div>
+        <nav class="main-nav" aria-label="Main navigation">
+          <a class="nav-link active" href="#home" data-view="home"><span class="nav-icon">⌂</span>Career dashboard</a>
+          <a class="nav-link" href="#learn" data-view="learn"><span class="nav-icon">◫</span>L2 — L7 roadmap</a>
+          <a class="nav-link" href="#build" data-view="build"><span class="nav-icon">↗</span>Build in Public<span class="feed-count" id="feedCount">0</span></a>
+          <a class="nav-link" href="#companies" data-view="companies"><span class="nav-icon">◎</span>Company watchlist</a>
+          <a class="nav-link" href="#playground" data-view="playground"><span class="nav-icon">⌘</span>AI lab</a>
+          <a class="nav-link" href="#news" data-view="news"><span class="nav-icon">◉</span>AI dispatch<span class="live-dot"></span></a>
+        </nav>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-label">SKILL LEVELS</div>
+        <div id="sidebarTracks" class="track-links"></div>
+        <div class="sidebar-bottom">
+          <div class="streak-card">
+            <div class="streak-top"><span class="streak-emoji">✳</span><span class="streak-count" id="streakCount">0 day streak</span></div>
+            <p>A little learning, often, adds up.</p>
+            <div class="streak-week" id="streakWeek"></div>
+          </div>
+          <div class="profile-row"><div class="avatar" id="profileAvatar">Y</div><div><strong id="profileName">Your profile</strong><span id="profileLevel">L2 · AI Explorer</span></div><button class="profile-menu" id="editProfile" aria-label="Edit profile">···</button></div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="mobile-menu" id="menuToggle" aria-label="Open menu">☰</button>
+          <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong id="breadcrumbCurrent">Overview</strong></div>
+          <div class="topbar-actions"><div class="search-wrap"><span>⌕</span><input id="globalSearch" type="search" placeholder="Search anything..." aria-label="Search learning paths and news"><kbd>⌘ K</kbd></div><button class="icon-button" id="themeToggle" aria-label="Toggle color theme">◐</button></div>
+        </header>
+
+        <div class="page-wrap">
+          <section class="view active" id="homeView" data-page="home">
+            <div class="welcome-row">
+              <div><div class="eyebrow"><span class="eyebrow-line"></span> YOUR AI CAREER, BUILT IN PUBLIC</div><h1>Build the skills.<br> <span class="serif-accent">Show the work.</span></h1><p class="welcome-copy">A project-led path from L2 to L7—designed to turn what you learn into proof that great teams can see.</p></div>
+              <div class="level-badge"><span>YOUR LEVEL</span><strong id="homeLevel">L2</strong><small id="homeLevelName">AI Explorer</small></div>
+            </div>
+
+            <div class="continue-card">
+              <div class="continue-art career-art"><span class="art-label">LEVEL UP</span><div class="art-sun"></div><div class="art-horizon"></div><div class="art-lines"></div><span class="art-caption">SKILLS<br>→ SIGNAL</span></div>
+              <div class="continue-info"><div class="card-eyebrow"><span class="mini-dot"></span> YOUR NEXT PROOF POINT</div><div><div class="course-meta" id="nextLevelMeta">L2 → L3 <span>·</span> YOUR FIRST BUILD</div><h2 id="continueTitle">Build an AI-powered workflow</h2><p id="continueDescription">Turn one repetitive task into a tool you can demo, explain, and share.</p></div><button class="button button-dark" data-navigate="learn">See your roadmap <span>↗</span></button></div>
+              <div class="continue-side"><span class="side-label">LEARNING PATH</span><strong><span id="completedCount">0</span> <span>—</span> 12</strong><span class="side-caption">lessons explored</span><div class="mini-progress"><span id="miniProgressBar"></span></div><span class="side-caption"><b id="miniProgressText">Every project adds proof</b></span></div>
+            </div>
+
+            <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> YOUR SKILL STACK</div><h2>Build what <span class="serif-accent">great teams need.</span></h2></div><button class="text-link" data-navigate="learn">View L2 — L7 path <span>↗</span></button></div>
+            <div class="track-grid" id="trackGrid"></div>
+
+            <div class="home-bottom-grid">
+              <section class="news-panel"><div class="panel-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> YOUR LATEST PROOF</div><h2>Build in Public.</h2></div><button class="text-link" data-navigate="build">Open your feed ↗</button></div><div id="homeBuildFeed" class="news-list"></div><button class="button button-dark publish-cta" data-action="new-post">Publish a build <span>↗</span></button></section>
+              <section class="quote-panel opportunity-panel"><span class="quote-mark">↗</span><div class="quote-attribution">BUILD TOWARD A TEAM</div><blockquote>Make your skills visible to the people you hope to work with.</blockquote><div class="quote-rule"></div><button class="company-link" data-navigate="companies">Explore the company watchlist <span>↗</span></button><span class="quote-scribble">proof beats promises</span></section>
+            </div>
+            <footer class="footer"><span>FIELDNOTES © <span id="currentYear"></span></span><span>BUILT FOR THE CURIOUS, NOT THE ALGORITHMS.</span><a href="#learn" data-navigate="learn">Keep exploring ↗</a></footer>
+          </section>
+
+          <section class="view" id="learnView" data-page="learn">
+            <div class="eyebrow"><span class="eyebrow-line"></span> FIELDNOTES SKILL FRAMEWORK</div><h1 class="page-title">Your path from L2 <span class="serif-accent">to L7.</span></h1><p class="page-intro">Build practical AI fluency, then earn your next level through projects you can explain and share. Levels are a skills framework—not a certification.</p>
+            <div class="level-roadmap" id="levelRoadmap"></div>
+            <div class="roadmap-next"><span class="next-icon">✳</span><div><strong>Your next step turns into public proof.</strong><p>Learn a concept, make a small build, write what you learned, and share the link with your network.</p></div><button class="button button-dark" data-action="new-post">Share a build <span>↗</span></button></div>
+            <div class="filter-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> HANDS-ON CURRICULUM</div><div class="filter-pills" id="trackFilters"></div></div><span class="result-count" id="lessonCount"></span></div>
+            <div id="lessonList" class="lesson-list"></div>
+          </section>
+
+          <section class="view" id="buildView" data-page="build">
+            <div class="build-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> YOUR WORK, OUT IN THE WORLD</div><h1 class="page-title">Build in <span class="serif-accent">Public.</span></h1><p class="page-intro">Small launches count. Share what you made, how you made it, and what you learned—then give people a link they can pass along.</p></div><button class="button button-dark" data-action="new-post">＋ Publish a build</button></div>
+            <div class="build-promise"><span class="promise-mark">✳</span><p><strong>Proof of skill travels further than a badge.</strong> Each post is a portable project card you can share with teammates, founders, hiring managers, and the companies on your watchlist.</p><span class="promise-note">NO ALGORITHM. YOUR LINK, YOUR WORK.</span></div>
+            <div class="feed-toolbar"><div><div class="eyebrow"><span class="eyebrow-line"></span> CREATOR FEED</div><h2>Your projects, in progress.</h2></div><span class="feed-privacy">SAVED IN THIS BROWSER</span></div>
+            <div id="buildFeed" class="build-feed"></div>
+            <div class="build-footnote">Your feed is local to this browser in this no-backend starter. Share links carry a snapshot of one post, so anyone with the link can see that work on this app. They do not publish your feed to a global directory.</div>
+          </section>
+
+          <section class="view" id="companiesView" data-page="companies">
+            <div class="eyebrow"><span class="eyebrow-line"></span> BUILD TOWARD YOUR NEXT TEAM</div><h1 class="page-title">Make yourself <span class="serif-accent">easy to find.</span></h1><p class="page-intro">Explore teams shaping AI and technology. Save the ones you care about, then share relevant project proof with people in your network.</p>
+            <div class="companies-note"><span>◎</span><p>Following a company only saves your personal watchlist. Fieldnotes does not send your work to employers or imply they are viewing your profile.</p></div>
+            <div class="company-groups" id="companyGroups"></div>
+            <div class="watchlist-panel"><div><div class="eyebrow"><span class="eyebrow-line"></span> YOUR SHORTLIST</div><h2>Teams on your radar</h2></div><div id="watchlist" class="watchlist"></div></div>
+          </section>
+
+          <section class="view" id="shareView" data-page="share">
+            <div id="sharedProjectRoot"></div>
+          </section>
+
+          <section class="view" id="playgroundView" data-page="playground">
+            <div class="eyebrow"><span class="eyebrow-line"></span> LEARN BY EXPERIMENTING</div><h1 class="page-title">The AI <span class="serif-accent">playground.</span></h1><p class="page-intro">Try a tiny language-model demo. Change the instruction, see how structure shapes an answer, and learn what prompts can (and can't) do.</p>
+            <div class="playground-layout">
+              <div class="playground-main"><div class="playground-head"><div><span class="live-label"><span></span> LOCAL DEMO</span><h2>Give it a job.</h2><p>This is a prompt-structure demo, not a live AI model.</p></div><span class="sparkle">✳</span></div>
+                <label class="field-label" for="promptRole">1. Choose a role</label><select id="promptRole" class="role-select"><option value="teacher">Patient AI teacher</option><option value="product">Product-minded engineer</option><option value="editor">Plain-language editor</option></select>
+                <label class="field-label" for="promptInput">2. Give it a task</label><textarea id="promptInput" rows="4" placeholder="e.g. Explain how a neural network learns, using a gardening analogy.">Explain how a neural network learns, using a gardening analogy.</textarea>
+                <div class="prompt-hint"><span>✦</span> Tip: give it context, a clear task, and the format you want.</div>
+                <button class="button button-dark run-button" id="runPrompt">Run the experiment <span>↗</span></button>
+                <div class="output-box" id="promptOutput" aria-live="polite"><div class="output-placeholder"><span>✳</span><p>Your experiment will appear here.</p><small>Try changing the role or task above.</small></div></div>
+              </div>
+              <aside class="playground-aside"><div class="aside-card"><div class="eyebrow"><span class="eyebrow-line"></span> WHAT TO NOTICE</div><h3>The same model,<br>different <i>instructions.</i></h3><p>Prompts aren't magic spells. They're a way to share context and constraints with a system that predicts likely next words.</p><div class="aside-divider"></div><span class="aside-foot">NEXT UP IN YOUR PATH</span><a href="#learn" data-navigate="learn">How language models work <span>↗</span></a></div><div class="aside-note">NO API KEY. NO DATA LEAVES YOUR BROWSER.<span>That’s the whole point of this tiny demo.</span></div></aside>
+            </div>
+          </section>
+
+          <section class="view" id="newsView" data-page="news">
+            <div class="news-title-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> THE DAILY DISPATCH</div><h1 class="page-title">AI, <span class="serif-accent">in context.</span></h1><p class="page-intro">A living pulse of what people are building, debating, and discovering. Fresh headlines, every day.</p></div><button class="button button-light refresh-button" id="refreshNews"><span>↻</span> Refresh feed</button></div>
+            <div class="news-status" id="newsStatus"><span class="status-pulse"></span> Connecting to the daily dispatch…</div>
+            <div class="news-filters" id="newsFilters"><button class="filter-chip selected" data-news-filter="all">All stories</button><button class="filter-chip" data-news-filter="research">Research &amp; models</button><button class="filter-chip" data-news-filter="products">Products &amp; tools</button><button class="filter-chip" data-news-filter="policy">People &amp; policy</button></div>
+            <div id="newsGrid" class="news-grid"><div class="news-skeleton"></div><div class="news-skeleton"></div><div class="news-skeleton"></div></div>
+            <div class="news-source-note"><span>✳</span><p>Stories are sourced from community-shared links on Hacker News. We surface links and timestamps, not the articles themselves. <a href="https://hn.algolia.com/" target="_blank" rel="noreferrer">About the source ↗</a></p></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div class="lesson-modal" id="lessonModal" aria-hidden="true"><div class="modal-backdrop" data-close-modal></div><article class="lesson-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" data-close-modal aria-label="Close lesson">×</button><div class="eyebrow"><span class="eyebrow-line"></span> <span id="modalTrack"></span> <span>·</span> <span id="modalDuration"></span></div><h2 id="modalTitle"></h2><div id="modalBody" class="modal-body"></div><div id="modalQuiz" class="modal-quiz"></div><button class="button button-dark" id="completeLesson">Mark lesson complete <span>✓</span></button></article></div>
+    <div class="publish-modal" id="publishModal" aria-hidden="true"><div class="publish-backdrop" data-close-publish></div><article class="publish-dialog" role="dialog" aria-modal="true" aria-labelledby="publishTitle"><button class="modal-close" data-close-publish aria-label="Close publish dialog">×</button><div class="eyebrow"><span class="eyebrow-line"></span> TURN A BUILD INTO PROOF</div><h2 id="publishTitle">Share what you’re making.</h2><p class="publish-intro">A good post is honest about the work and specific about what you learned. Keep it small, useful, and yours.</p><form id="publishForm"><label for="projectTitle">What did you build? <span>Required</span></label><input id="projectTitle" name="title" maxlength="120" required placeholder="e.g. An AI meeting-notes helper"><label for="projectSummary">What does it do, and who is it for? <span>Required</span></label><textarea id="projectSummary" name="summary" rows="3" maxlength="600" required placeholder="Describe the problem, your approach, and what works today."></textarea><label for="projectLearning">What did you learn or improve?</label><textarea id="projectLearning" name="learning" rows="2" maxlength="350" placeholder="A skill you practiced, an obstacle you solved, or what you'd try next."></textarea><div class="publish-fields"><div><label for="projectLevel">Skill level</label><select id="projectLevel" name="level"></select></div><div><label for="projectUrl">Project or code link</label><input id="projectUrl" name="url" type="url" maxlength="500" placeholder="https://..."></div></div><label for="projectAudience">Teams you want to learn from <span>Optional · shown on your card</span></label><input id="projectAudience" name="audience" maxlength="100" placeholder="e.g. Anthropic, Vercel, Stripe"><div class="share-notice"><span>↗</span><p>Publishing saves this build in your browser and creates a shareable project link. Your work is not automatically sent to companies.</p></div><button class="button button-dark publish-submit" type="submit">Publish &amp; copy share link <span>↗</span></button></form></article></div>
+    <div class="publish-modal" id="profileModal" aria-hidden="true"><div class="publish-backdrop" data-close-profile></div><article class="publish-dialog profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profileTitle"><button class="modal-close" data-close-profile aria-label="Close profile editor">×</button><div class="eyebrow"><span class="eyebrow-line"></span> YOUR CREATOR PROFILE</div><h2 id="profileTitle">Give your work a name.</h2><p class="publish-intro">Your name and one-line headline travel with each project link you share.</p><form id="profileForm"><label for="profileNameInput">Name</label><input id="profileNameInput" name="name" maxlength="60" placeholder="Your name"><label for="profileHeadlineInput">Headline</label><input id="profileHeadlineInput" name="headline" maxlength="100" placeholder="e.g. Product designer learning to build with AI"><label for="profileLevelInput">Current skill level</label><select id="profileLevelInput" name="level"></select><button class="button button-dark publish-submit" type="submit">Save creator profile <span>✓</span></button></form></article></div>
+    <div class="toast" id="toast" role="status"></div>
+  </body>
+</html>
