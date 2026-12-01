@@ -1,3 +1,5 @@
+import { createClient } from "@supabase/supabase-js";
+
 const TRACKS = [
   { id: "foundations", name: "AI fluency", icon: "◉", short: "Think clearly", description: "Explain AI fundamentals, choose the right tools, and work with them responsibly.", lessonCount: 4, tone: "moss" },
   { id: "programming", name: "AI engineering", icon: "⌘", short: "Build with code", description: "Use code, APIs, and evaluation to turn AI capabilities into reliable workflows.", lessonCount: 4, tone: "clay" },
@@ -52,6 +54,11 @@ const NEWS_CACHE_MS = 24 * 60 * 60 * 1000;
 const BUILDS_KEY = "fieldnotes-builds-v1";
 const PROFILE_KEY = "fieldnotes-profile-v1";
 const WATCHLIST_KEY = "fieldnotes-watchlist-v1";
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
+const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+const supabase = supabaseUrl && supabasePublishableKey
+  ? createClient(supabaseUrl, supabasePublishableKey)
+  : null;
 const DEFAULT_NEWS = [
   { title: "A gentle introduction to how large language models work", url: "https://huggingface.co/learn/llm-course/chapter1/1", source: "Hugging Face", created_at_i: 0, points: 0, category: "research", evergreen: true },
   { title: "The Illustrated Transformer: attention, explained", url: "https://jalammar.github.io/illustrated-transformer/", source: "Jay Alammar", created_at_i: 0, points: 0, category: "research", evergreen: true },
@@ -65,19 +72,31 @@ let allNews = [];
 let currentLesson = null;
 let sharedBuild = null;
 let toastTimer;
+let authUser = null;
+let activeAccountId = null;
+let profileLoadedAccountId = null;
+let authReady = false;
+let authMode = "signin";
 let builds = loadStored(BUILDS_KEY, []);
 let profile = loadStored(PROFILE_KEY, { name: "", headline: "", level: "L2" });
 let watchlist = loadStored(WATCHLIST_KEY, []);
 
+function localDataKey(key) {
+  return activeAccountId ? `${key}:${activeAccountId}` : key;
+}
 function loadProgress() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { completed: [], activity: [] }; }
+  try {
+    const stored = JSON.parse(localStorage.getItem(localDataKey(STORAGE_KEY)));
+    if (stored && Array.isArray(stored.completed) && Array.isArray(stored.activity)) return stored;
+    return { completed: [], activity: [] };
+  }
   catch { return { completed: [], activity: [] }; }
 }
 function loadStored(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  try { return JSON.parse(localStorage.getItem(localDataKey(key))) ?? fallback; }
   catch { return fallback; }
 }
-function saveProgress() { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); }
+function saveProgress() { localStorage.setItem(localDataKey(STORAGE_KEY), JSON.stringify(progress)); }
 function trackFor(trackId) { return TRACKS.find((track) => track.id === trackId); }
 function trackProgress(trackId) {
   const lessons = LESSONS.filter((lesson) => !trackId || lesson.track === trackId);
@@ -159,6 +178,145 @@ function updateProfileUI() {
   document.getElementById("feedCount").textContent = builds.length;
   renderLevelRoadmap();
   document.querySelectorAll("[data-level-nav]").forEach((link) => link.classList.toggle("current", link.dataset.levelNav === currentLevel.id));
+}
+function setAuthStatus(message, kind = "info") {
+  const status = document.getElementById("authStatus");
+  status.textContent = message;
+  status.dataset.kind = kind;
+}
+function updateAuthButton() {
+  const button = document.getElementById("authButton");
+  button.textContent = authUser ? "Account" : "Sign in";
+  button.setAttribute("aria-label", authUser ? `Account signed in as ${authUser.email}` : "Sign in or create an account");
+  button.disabled = !authReady;
+}
+function updateAuthDialog() {
+  document.getElementById("authSetupNotice").hidden = Boolean(supabase);
+  document.getElementById("authFormPanel").hidden = !supabase || Boolean(authUser);
+  document.getElementById("signedInPanel").hidden = !authUser;
+  if (!supabase) {
+    setAuthStatus("Guest mode is ready. Account features become available after Supabase is configured.", "info");
+  } else if (authUser) {
+    document.getElementById("authAccountEmail").textContent = authUser.email || "";
+    setAuthStatus("");
+  } else {
+    setAuthStatus("");
+  }
+}
+function openAuthModal() {
+  updateAuthDialog();
+  const modal = document.getElementById("authModal");
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+  if (supabase && !authUser) document.getElementById("authEmail").focus();
+}
+function closeAuthModal() {
+  const modal = document.getElementById("authModal");
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+}
+function setAuthMode(mode) {
+  authMode = mode === "signup" ? "signup" : "signin";
+  document.querySelectorAll("[data-auth-mode]").forEach((tab) => {
+    const active = tab.dataset.authMode === authMode;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  document.getElementById("authSubmit").innerHTML = authMode === "signup" ? "Create account <span>↗</span>" : "Sign in <span>↗</span>";
+  document.getElementById("authPassword").autocomplete = authMode === "signup" ? "new-password" : "current-password";
+  setAuthStatus("");
+}
+function refreshWorkspace() {
+  renderTracks();
+  renderLessons(document.getElementById("globalSearch").value);
+  renderBuildFeed(document.getElementById("globalSearch").value);
+  renderCompanyGroups();
+  updateProfileUI();
+  updateContinueCard();
+}
+async function saveProfile(profileData) {
+  if (!authUser) {
+    localStorage.setItem(localDataKey(PROFILE_KEY), JSON.stringify(profileData));
+    return;
+  }
+  const { error } = await supabase.from("profiles").upsert({
+    id: authUser.id,
+    display_name: profileData.name,
+    headline: profileData.headline,
+    level: profileData.level,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "id" });
+  if (error) throw error;
+}
+async function activateAccount(session, { render = true } = {}) {
+  if (!supabase || !session?.user) return;
+  if (authUser?.id === session.user.id && profileLoadedAccountId === session.user.id) return;
+  authUser = session.user;
+  activeAccountId = session.user.id;
+  progress = loadProgress();
+  builds = loadStored(BUILDS_KEY, []);
+  if (!Array.isArray(builds)) builds = [];
+  watchlist = loadStored(WATCHLIST_KEY, []);
+  if (!Array.isArray(watchlist)) watchlist = [];
+  profile = { name: "", headline: "", level: "L2" };
+  try {
+    const { data, error } = await supabase.from("profiles")
+      .select("display_name, headline, level")
+      .eq("id", authUser.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (data) {
+      profile = {
+        name: typeof data.display_name === "string" ? data.display_name.slice(0, 60) : "",
+        headline: typeof data.headline === "string" ? data.headline.slice(0, 100) : "",
+        level: LEVELS.some((level) => level.id === data.level) ? data.level : "L2",
+      };
+    }
+    profileLoadedAccountId = authUser.id;
+  } catch (error) {
+    profileLoadedAccountId = null;
+    if (render) {
+      refreshWorkspace();
+      updateAuthButton();
+    }
+    throw error;
+  }
+  if (render) {
+    refreshWorkspace();
+    updateAuthButton();
+  }
+}
+function activateGuestWorkspace() {
+  if (!authUser && !activeAccountId) return;
+  authUser = null;
+  activeAccountId = null;
+  profileLoadedAccountId = null;
+  progress = loadProgress();
+  builds = loadStored(BUILDS_KEY, []);
+  profile = loadStored(PROFILE_KEY, { name: "", headline: "", level: "L2" });
+  watchlist = loadStored(WATCHLIST_KEY, []);
+  refreshWorkspace();
+  updateAuthButton();
+}
+function initializeAuth() {
+  updateAuthButton();
+  if (!supabase) return;
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") {
+      window.setTimeout(activateGuestWorkspace, 0);
+    } else if (session?.user && session.user.id !== authUser?.id) {
+      window.setTimeout(() => {
+        if (session.user.id === authUser?.id) return;
+        void activateAccount(session).catch((error) => {
+          const message = `Signed in, but the account profile could not load: ${error.message}`;
+          if (document.getElementById("authModal").classList.contains("open")) setAuthStatus(message, "error");
+          else showToast(message);
+        });
+      }, 0);
+    }
+  });
 }
 function renderBuildCard(build, { compact = false, shared = false, creator = profile } = {}) {
   const level = LEVELS.find((item) => item.id === build.level) || LEVELS[0];
@@ -412,16 +570,30 @@ function updateContinueCard() {
   document.getElementById("homeLevel").textContent = currentLevel.id;
   document.getElementById("homeLevelName").textContent = currentLevel.name;
 }
-function init() {
+async function init() {
+  let sessionRestoreError = null;
+  authReady = !supabase;
+  updateAuthButton();
+  setToday();
+  document.getElementById("projectLevel").innerHTML = LEVELS.map((level) => `<option value="${level.id}">${level.id} · ${escapeHtml(level.name)}</option>`).join("");
+  document.getElementById("profileLevelInput").innerHTML = LEVELS.map((level) => `<option value="${level.id}">${level.id} · ${escapeHtml(level.name)}</option>`).join("");
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (data.session) await activateAccount(data.session, { render: false });
+    } catch (error) {
+      sessionRestoreError = error;
+    }
+  }
+  authReady = true;
+  initializeAuth();
   if (!Array.isArray(builds)) builds = [];
   if (!Array.isArray(watchlist)) watchlist = [];
   if (!profile || typeof profile !== "object") profile = { name: "", headline: "", level: "L2" };
   profile.name = typeof profile.name === "string" ? profile.name.slice(0, 60) : "";
   profile.headline = typeof profile.headline === "string" ? profile.headline.slice(0, 100) : "";
   if (!LEVELS.some((level) => level.id === profile.level)) profile.level = "L2";
-  setToday();
-  document.getElementById("projectLevel").innerHTML = LEVELS.map((level) => `<option value="${level.id}">${level.id} · ${escapeHtml(level.name)}</option>`).join("");
-  document.getElementById("profileLevelInput").innerHTML = LEVELS.map((level) => `<option value="${level.id}">${level.id} · ${escapeHtml(level.name)}</option>`).join("");
   renderTracks();
   updateProfileUI();
   updateContinueCard();
@@ -439,9 +611,10 @@ function init() {
     const initialView = window.location.hash.slice(1);
     if (document.querySelector(`[data-page="${initialView}"]`)) navigate(initialView);
   }
+  if (sessionRestoreError) showToast(`Could not restore your account session: ${sessionRestoreError.message}`);
 }
 
-document.addEventListener("click", (event) => {
+document.addEventListener("click", async (event) => {
   const nav = event.target.closest("[data-view]");
   if (nav) { event.preventDefault(); navigate(nav.dataset.view); return; }
   const customNav = event.target.closest("[data-navigate]");
@@ -449,18 +622,25 @@ document.addEventListener("click", (event) => {
   if (event.target.closest('[data-action="new-post"]')) { openPublishModal(); return; }
   if (event.target.closest("[data-close-publish]")) { closePublishModal(); return; }
   if (event.target.closest("[data-close-profile]")) { closeProfileModal(); return; }
+  if (event.target.closest("[data-close-auth]")) { closeAuthModal(); return; }
+  const authTab = event.target.closest("[data-auth-mode]");
+  if (authTab) { setAuthMode(authTab.dataset.authMode); return; }
   const levelNav = event.target.closest("[data-level-nav]");
   if (levelNav) {
     event.preventDefault();
-    profile.level = levelNav.dataset.levelNav;
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    const updatedProfile = { ...profile, level: levelNav.dataset.levelNav };
+    try { await saveProfile(updatedProfile); }
+    catch (error) { showToast(`Could not save your profile: ${error.message}`); return; }
+    profile = updatedProfile;
     updateProfileUI(); updateContinueCard(); navigate("learn");
     return;
   }
   const setLevel = event.target.closest("[data-set-level]");
   if (setLevel) {
-    profile.level = setLevel.dataset.setLevel;
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    const updatedProfile = { ...profile, level: setLevel.dataset.setLevel };
+    try { await saveProfile(updatedProfile); }
+    catch (error) { showToast(`Could not save your profile: ${error.message}`); return; }
+    profile = updatedProfile;
     updateProfileUI(); updateContinueCard(); renderTracks();
     showToast(`${profile.level} set as your current skill level.`);
     return;
@@ -469,7 +649,7 @@ document.addEventListener("click", (event) => {
   if (followCompany) {
     const companyId = followCompany.dataset.followCompany;
     watchlist = watchlist.includes(companyId) ? watchlist.filter((id) => id !== companyId) : [...watchlist, companyId];
-    localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlist));
+    localStorage.setItem(localDataKey(WATCHLIST_KEY), JSON.stringify(watchlist));
     renderCompanyGroups();
     showToast(watchlist.includes(companyId) ? `${COMPANIES.find((company) => company.id === companyId).name} added to your watchlist.` : "Removed from your watchlist.");
     return;
@@ -483,7 +663,7 @@ document.addEventListener("click", (event) => {
   const removeBuild = event.target.closest("[data-remove-build]");
   if (removeBuild) {
     builds = builds.filter((build) => build.id !== removeBuild.dataset.removeBuild);
-    localStorage.setItem(BUILDS_KEY, JSON.stringify(builds));
+    localStorage.setItem(localDataKey(BUILDS_KEY), JSON.stringify(builds));
     renderBuildFeed(); updateProfileUI();
     showToast("Build removed from your local feed.");
     return;
@@ -527,6 +707,59 @@ document.getElementById("refreshNews").addEventListener("click", () => fetchNews
 document.getElementById("runPrompt").addEventListener("click", runExperiment);
 document.getElementById("menuToggle").addEventListener("click", () => document.getElementById("sidebar").classList.toggle("open"));
 document.getElementById("editProfile").addEventListener("click", openProfileModal);
+document.getElementById("authButton").addEventListener("click", openAuthModal);
+document.getElementById("authForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!supabase) { setAuthStatus("Account sign-in is not configured for this deployment.", "error"); return; }
+  const email = document.getElementById("authEmail").value.trim().toLowerCase();
+  const password = document.getElementById("authPassword").value;
+  const submit = document.getElementById("authSubmit");
+  submit.disabled = true;
+  setAuthStatus(authMode === "signup" ? "Creating your account…" : "Signing in…");
+  try {
+    if (authMode === "signup") {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` },
+      });
+      if (error) throw error;
+      if (data.session) {
+        await activateAccount(data.session);
+        updateAuthDialog();
+        setAuthStatus("Your account is ready. Edit your creator profile to add a name and headline.");
+      } else {
+        setAuthStatus("Account created. Check your email to confirm the address, then sign in.");
+      }
+    } else {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await activateAccount(data.session);
+      updateAuthDialog();
+      setAuthStatus("You’re signed in. Your account profile is ready.");
+    }
+  } catch (error) {
+    if (authUser) updateAuthDialog();
+    setAuthStatus(error.message || "Account request failed. Please try again.", "error");
+  } finally {
+    submit.disabled = false;
+  }
+});
+document.getElementById("signOutButton").addEventListener("click", async () => {
+  const button = document.getElementById("signOutButton");
+  button.disabled = true;
+  try {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    activateGuestWorkspace();
+    updateAuthDialog();
+    setAuthStatus("You’re signed out. Your guest profile is still on this browser.");
+  } catch (error) {
+    setAuthStatus(`Could not sign out: ${error.message}`, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
 document.getElementById("publishForm").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
@@ -547,20 +780,22 @@ document.getElementById("publishForm").addEventListener("submit", (event) => {
     createdAt: Date.now(),
   };
   builds = [build, ...builds];
-  try { localStorage.setItem(BUILDS_KEY, JSON.stringify(builds)); }
+  try { localStorage.setItem(localDataKey(BUILDS_KEY), JSON.stringify(builds)); }
   catch { builds.shift(); showToast("This browser couldn't save the post. Free up local storage and try again."); return; }
   closePublishModal(); renderBuildFeed(); updateProfileUI(); navigate("build");
   void copyBuildLink(build);
 });
-document.getElementById("profileForm").addEventListener("submit", (event) => {
+document.getElementById("profileForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
-  profile = {
+  const updatedProfile = {
     name: String(form.get("name") || "").trim().slice(0, 60),
     headline: String(form.get("headline") || "").trim().slice(0, 100),
     level: LEVELS.some((level) => level.id === form.get("level")) ? String(form.get("level")) : "L2",
   };
-  localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  try { await saveProfile(updatedProfile); }
+  catch (error) { showToast(`Could not save your profile: ${error.message}`); return; }
+  profile = updatedProfile;
   closeProfileModal(); updateProfileUI(); updateContinueCard(); renderBuildFeed();
   showToast("Your creator profile is updated.");
 });
@@ -581,4 +816,4 @@ window.addEventListener("hashchange", () => {
   if (document.querySelector(`[data-page="${view}"]`)) navigate(view);
 });
 if (localStorage.getItem("fieldnotes-theme") === "dark") document.body.classList.add("dark");
-init();
+void init();
